@@ -1,0 +1,4 @@
+#! /usr/bin/env zsh
+# shellcheck disable=SC1091
+source tools/xplat_utils/install/install-common.sh
+log_line "no additional components needed"
