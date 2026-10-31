@@ -83,7 +83,7 @@ class AsyncUrlCallerBase:
     ## default - exclude a url from running in a normal get()
     # @param url   the url to skip
     # @return  if True, the url is skipped, otherwise it is run
-    def is_excluded_get(self, url):
+    def is_excluded_get(self, url):  # pylint: disable=unused-argument
         # don't exclude
         return False
 
@@ -91,7 +91,7 @@ class AsyncUrlCallerBase:
     ## default - exclude a url from running in a raw request
     # @param url   the url to skip
     # @return  if True, the url is skipped, otherwise it is run
-    def is_excluded_raw(self, url):
+    def is_excluded_raw(self, url):  # pylint: disable=unused-argument
         # don't exclude
         return False
 
@@ -182,7 +182,7 @@ class AsyncUrlCallerBase:
     # @param url        the url that was called
     # @param info       the associated info from the dict for this url
     def handle_excp_client_error(self, excp, call_type, url, info):
-        self._log.err(f'({call_type}) Client excp occurred: {type(excp).__name__}')
+        self._log.err(f'({call_type}) ClientError excp occurred: {type(excp).__name__}')
         self._log.err(f'      {url} {info[1]}')
 
     # --------------------
@@ -206,10 +206,11 @@ class AsyncUrlCallerBase:
         self._log.err(f'({call_type}) General excp: unexpected error: {type(excp).__name__}')
         self._log.err(f'  url  : {url}')
         self._log.err(f'  full : {info[1]}')
-        redir_url = response.headers.get('Location')
-        if redir_url is not None:
-            self._log.err(f'  redir: {redir_url}')
-        self._log.exception(excp)
+        if response is not None:
+            redir_url = response.headers.get('Location')
+            if redir_url is not None:
+                self._log.err(f'  redir: {redir_url}')
+        # self._log.exception(excp)
 
     # --------------------
     ## overridable function to handle responses with unknown status codes
@@ -288,6 +289,7 @@ class AsyncUrlCallerBase:
     # @param need_content   if true, then read and return the content of the call's response, else return None for content
     async def _fetch_get(self, session, key, info, cb_get, need_content):
         url = info[1]
+        call_type = 'get'
 
         if self.is_excluded_get(url):
             return
@@ -317,28 +319,14 @@ class AsyncUrlCallerBase:
                         cb_get(key, info, response, content)
                         done = True
             except asyncio.TimeoutError as excp:
-                elapsed = time.time() - start_time
-                self.handle_excp_timeout_error(excp, 'get', key, info, loop, elapsed)
-                if elapsed > self._max_timeout:
-                    done = True
-                else:
-                    time.sleep(self._delay)
-                    self._delay = self._delay * 1.5
+                done = self._check_timeout_error(done, excp, start_time, key, info, loop)
             except aiohttp.ClientError as excp:
-                if str(excp) in ['Server disconnected', 'Session is closed']:
-                    response = self.MockResponse(status=444, history={}, url=url, headers=None, reason='clienterror excp')
-                    content = b''
-                    cb_get(key, info, response, content)
-                    done = True
-                else:
-                    self.handle_excp_client_error(excp, 'get', key, info)
-                    # give up
-                    done = True
+                done = self._check_client_error(done, excp, key, info, cb_get)
             except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                self.handle_excp_reset_error(excp, 'get', key, info)
+                self.handle_excp_reset_error(excp, call_type, key, info)
                 done = True
-            except Exception as excp:
-                self.handle_excp_general(excp, 'get', key, info, response)
+            except Exception as excp:  # pylint: disable=broad-exception-caught
+                self.handle_excp_general(excp, call_type, key, info, response)
                 done = True
 
     # -------------------
@@ -349,11 +337,21 @@ class AsyncUrlCallerBase:
     #                    *  1:  full url
     #                    *  2:  additional callers info for this call e.g. list of IPs
     # @param cb_raw    callback function when
-    async def _fetch_raw(self, key, info, cb_raw):
+    async def _fetch_raw(self, key, info, cb_raw):  # pylint: disable=too-many-locals, too-many-statements
         url = info[1]
+        call_type = 'raw'
 
         if self.is_excluded_raw(url):
             return
+
+        request_lines = [
+            f'{url} HTTP/1.1',
+            f'Host: {self._ip_address}',
+            'Content-Length: 0',
+            '',
+        ]
+        full_request = '\r\n'.join(request_lines)
+        encoded_request = full_request.encode('ascii')
 
         done = False
         loop = 0
@@ -361,45 +359,23 @@ class AsyncUrlCallerBase:
         while not done:
             loop += 1
 
+            response = None
             try:
-                request_lines = [
-                    f'{url} HTTP/1.1',
-                    f'Host: {self._ip_address}',
-                    'Content-Length: 0',
-                    '',
-                ]
-                full_request = '\r\n'.join(request_lines)
-                encoded_request = full_request.encode('ascii')
-
                 reader, writer = await asyncio.open_connection(self._ip_address, self._port, ssl=self._ssl_context)
                 writer.write(encoded_request)
                 await writer.drain()  # Ensure buffer is flushed
 
-                response = None
                 try:
                     response = await asyncio.wait_for(reader.read(10), timeout=self._timeout)
                 except asyncio.TimeoutError as excp:
-                    elapsed = time.time() - start_time
-                    self.handle_excp_timeout_error(excp, 'raw', key, info, loop, elapsed)
-                    if elapsed > self._max_timeout:
-                        done = True
-                    else:
-                        time.sleep(self._delay)
-                        self._delay = self._delay * 1.5
+                    done = self._check_timeout_error(done, excp, start_time, key, info, loop)
                 except aiohttp.ClientError as excp:
-                    if str(excp) in ['Server disconnected', 'Session is closed']:
-                        response = self.MockResponse(status=444, history={}, url=url, headers=None, reason='clienterror excp')
-                        content = b''
-                        cb_raw(key, info, response, content)
-                        done = True
-                    else:
-                        self.handle_excp_client_error(excp, 'raw', key, info)
-                        done = True
+                    done = self._check_client_error(done, excp, key, info, cb_raw)
                 except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                    self.handle_excp_reset_error(excp, 'raw', key, info)
+                    self.handle_excp_reset_error(excp, call_type, key, info)
                     done = True
-                except Exception as excp:
-                    self.handle_excp_general(excp, 'raw', key, info, response)
+                except Exception as excp:  # pylint: disable=broad-exception-caught
+                    self.handle_excp_general(excp, call_type, key, info, response)
                     done = True
 
                 content = ''
@@ -417,7 +393,7 @@ class AsyncUrlCallerBase:
                         status_code = m.group(1)
                     else:
                         status_code = 600
-                        self.handle_unknown_status_code('raw', key, info, content, status_code)
+                        self.handle_unknown_status_code(call_type, key, info, content, status_code)
                     response = self.MockResponse(status=status_code, history={}, url=url, headers=None, reason='response is empty')
 
                 # close after the wait_for otherwise socket may close
@@ -425,6 +401,56 @@ class AsyncUrlCallerBase:
                 await writer.wait_closed()
                 cb_raw(key, info, response, content)
                 done = True
-            except Exception as excp:
-                self.handle_excp_general(excp, 'raw', key, info, response)
+            except OSError:
+                self._log.line(f'({call_type}) excp OSError occurred for connection, url:{url}. Does server exist?')
                 done = True
+            except Exception as excp:  # pylint: disable=broad-exception-caught
+                self.handle_excp_general(excp, call_type, key, info, response)
+                done = True
+
+    # -------------------
+    ## check and handle a timeout error exception.
+    # @param done        flag to indicate if the timeout loop should end
+    # @param excp        the excp that was thrown
+    # @param start_time  the start time of the loop
+    # @param key         raw url, no leading root e.g. https://ip_addr
+    # @param info        triplet:
+    #                      *  0:  "raw" vs "get": for this call should be "get"
+    #                      *  1:  full url
+    #                      *  2:  additional callers info for this call e.g. list of IPs
+    # @param loop        the current loop counter
+    # @return the updated done value
+    def _check_timeout_error(self, done, excp, start_time, key, info, loop):
+        elapsed = time.time() - start_time
+        call_type = info[0]
+        self.handle_excp_timeout_error(excp, call_type, key, info, loop, elapsed)
+        if elapsed > self._max_timeout:
+            done = True
+        else:
+            time.sleep(self._delay)
+            self._delay = self._delay * 1.5
+        return done
+
+    # -------------------
+    ## check and handle a client error exception.
+    # @param done        flag to indicate if the timeout loop should end
+    # @param excp        the excp that was thrown
+    # @param key         raw url, no leading root e.g. https://ip_addr
+    # @param info        triplet:
+    #                      *  0:  "raw" vs "get": for this call should be "get"
+    #                      *  1:  full url
+    #                      *  2:  additional callers info for this call e.g. list of IPs
+    # @param cb_func     the callback function to call
+    # @return the updated done value
+    def _check_client_error(self, done, excp, key, info, cb_func):
+        url = info[1]
+        if str(excp) in ['Server disconnected', 'Session is closed']:
+            response = self.MockResponse(status=444, history={}, url=url, headers=None, reason='clienterror excp')
+            content = b''
+            cb_func(key, info, response, content)
+            done = True
+        else:
+            call_type = info[0]
+            self.handle_excp_client_error(excp, call_type, key, info)
+            done = True
+        return done

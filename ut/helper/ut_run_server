@@ -1,0 +1,7 @@
+#! /usr/bin/env bash
+
+pyexe="unset"
+# shellcheck disable=SC1091
+source tools/zpm_env quiet
+
+$pyexe ut/helper/ut_server.py

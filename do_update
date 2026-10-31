@@ -1,0 +1,16 @@
+#! /usr/bin/env bash
+
+pyexe="unset"
+source tools/zpm_env quiet
+
+# update the local modules
+# $pyexe -m pip install --config-settings editable_mode=compat ~/projects/web/py-mods/pyosal
+# $pyexe -m pip install --config-settings editable_mode=compat ~/projects/web/medver/medver-pytest
+# $pyexe -m pip install --config-settings editable_mode=compat ~/projects/web/py-mods/falcon-logger
+# TODO add here as necessary
+
+pip install --upgrade pip
+
+# check if anything else is out of date;
+# note: do not use "sync", it will overwrite the installs above
+zpm env-install fast
