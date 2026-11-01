@@ -8,7 +8,7 @@ from sample.svc import svc
 ## mainline
 def main():
     svc.log = FalconLogger()
-    svc.log.set_format('none')
+    svc.log.set_format('prefix')
 
     app = App()
     app.init()
