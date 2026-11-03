@@ -49,6 +49,17 @@ class AsyncUrlCallerBase:
         ## multiplier for cpu count for total number of threads
         self._thread_multiplier = 3
 
+        ## set default handler for general excp
+        self._cb_handle_excp_general = self._default_excp_general
+        ## set default handler for timeout error excp
+        self._cb_handle_excp_timeout_error = self._default_excp_timeout_error
+        ## set default handler for client error excp
+        self._cb_handle_excp_client_error = self._default_excp_client_error
+        ## set default handler for reset error excp
+        self._cb_handle_excp_reset_error = self._default_excp_reset_error
+        ## set default handler for unknown status code
+        self._cb_handle_unknown_status_code = self._default_unknown_status_code
+
     # --------------------
     ## the thread multiplier.
     # This is used to calculated the number of threads:
@@ -56,9 +67,10 @@ class AsyncUrlCallerBase:
     #
     # @param new_val   the new multiplier value
     def _set_thread_multiplier(self, new_val):
-        self._thread_multiplier = new_val
+        if new_val != 0:
+            self._thread_multiplier = new_val
 
-    ## the thread multiplier
+    ## getter for thread multiplier
     thread_multiplier = property(fset=_set_thread_multiplier)
 
     # --------------------
@@ -96,6 +108,36 @@ class AsyncUrlCallerBase:
         return False
 
     # --------------------
+    ## set the callback function for general exceptions
+    # @param cb_func   the callback function to use
+    def set_excp_general_cb(self, cb_func):
+        self._cb_handle_excp_general = cb_func
+
+    # --------------------
+    ## set the callback function for TimeoutError exceptions
+    # @param cb_func   the callback function to use
+    def set_excp_timeout_error_cb(self, cb_func):
+        self._cb_handle_excp_timeout_error = cb_func
+
+    # --------------------
+    ## set the callback function for ClientError exceptions
+    # @param cb_func   the callback function to use
+    def set_excp_client_error_cb(self, cb_func):
+        self._cb_handle_excp_client_error = cb_func
+
+    # --------------------
+    ## set the callback function for ResetError exceptions
+    # @param cb_func   the callback function to use
+    def set_excp_reset_error_cb(self, cb_func):
+        self._cb_handle_excp_reset_error = cb_func
+
+    # --------------------
+    ## set the callback function for handling unknown status codes
+    # @param cb_func   the callback function to use
+    def set_unknown_status_code_cb(self, cb_func):
+        self._cb_handle_unknown_status_code = cb_func
+
+    # --------------------
     ## run tests on all provided urls.
     # @param urls             a dict of urls to use;
     #                         key : the url with no scheme
@@ -115,116 +157,17 @@ class AsyncUrlCallerBase:
         self._ssl_context.verify_mode = ssl.CERT_NONE
 
         if not cb_get:
-            cb_get = self.cb_get_default
+            cb_get = self._default_cb_get
 
         if not cb_raw:
-            cb_raw = self.cb_raw_default
+            cb_raw = self._default_cb_raw
 
         time_start = time.time()
         asyncio.run(self._run_tests_async(urls, cb_get, cb_raw, need_content))
         elapsed = time.time() - time_start
         return elapsed
 
-    # === callbacks
-
-    # --------------------
-    ## a default callback function for GET URLs
-    # @param url       url w/ no scheme e.g. https://ip_addr
-    # @param info      triplet:
-    #                    *  0:  "raw" vs "get": for this call should be "get"
-    #                    *  1:  full url
-    #                    *  2:  additional callers info for this call e.g. list of IPs
-    # @param response  reference to response from call
-    # @param content   content returned by call
-    def cb_get_default(self, url, info, response, content=None):
-        status_code = response.status
-
-        # url => url with no scheme
-        # info[0] => raw/get call
-        # info[1] => url (with scheme)
-        self._log.dbg(f'{info[0]}: {status_code} {url} {content}')
-
-    # --------------------
-    ## a default callback function for raw URLs
-    # @param url       url w/ no scheme e.g. https://ip_addr
-    # @param info      triplet:
-    #                    *  0:  "raw" vs "get": for this call should be "raw"
-    #                    *  1:  full url
-    #                    *  2:  additional callers info for this call e.g. list of IPs
-    # @param response  reference to response from call
-    # @param content   content returned by call
-    def cb_raw_default(self, url, info, response, content):
-        status_code = response.status
-
-        # url => url with no scheme
-        # info[0] => raw/get call
-        # info[1] => url (with scheme)
-        self._log.dbg(f'{info[0]}: {status_code} {url} {content}')
-
-    # # --- handle exceptions in calls
-
-    # --------------------
-    ## overridable function to handle reporting TimeoutError exceptions
-    # @param excp       reference to the exception
-    # @param call_type  'raw' or 'get'
-    # @param url        the url that was called
-    # @param info       the associated info from the dict for this url
-    # @param loop       which delay loop
-    # @param elapsed    total time elasped since the call was invoked
-    def handle_excp_timeout_error(self, excp, call_type, url, info, loop, elapsed):
-        self._log.err(f'({call_type}) Timeout excp occurred, loop:{loop: >3} elapsed:{round(elapsed, 1)} {type(excp).__name__}')
-        self._log.err(f'      {loop: >3}] {url} {info[1]}')
-
-    # --------------------
-    ## overridable function to handle reporting ClientError exceptions
-    # @param excp       reference to the exception
-    # @param call_type  'raw' or 'get'
-    # @param url        the url that was called
-    # @param info       the associated info from the dict for this url
-    def handle_excp_client_error(self, excp, call_type, url, info):
-        self._log.err(f'({call_type}) ClientError excp occurred: {type(excp).__name__}')
-        self._log.err(f'      {url} {info[1]}')
-
-    # --------------------
-    ## overridable function to handle reporting ResetError or IncompleteReadError exceptions
-    # @param excp       reference to the exception
-    # @param call_type  'raw' or 'get'
-    # @param url        the url that was called
-    # @param info       the associated info from the dict for this url
-    def handle_excp_reset_error(self, excp, call_type, url, info):
-        self._log.err(f'({call_type}) Reset excp occurred: {type(excp).__name__}')
-        self._log.err(f'      {url} {info[1]}')
-
-    # --------------------
-    ## overridable function to handle reporting general exceptions
-    # @param excp       reference to the exception
-    # @param call_type  'raw' or 'get'
-    # @param url        the url that was called
-    # @param info       the associated info from the dict for this url
-    # @param response   the response from the call
-    def handle_excp_general(self, excp, call_type, url, info, response):
-        self._log.err(f'({call_type}) General excp: unexpected error: {type(excp).__name__}')
-        self._log.err(f'  url  : {url}')
-        self._log.err(f'  full : {info[1]}')
-        if response is not None:
-            redir_url = response.headers.get('Location')
-            if redir_url is not None:
-                self._log.err(f'  redir: {redir_url}')
-        # self._log.exception(excp)
-
-    # --------------------
-    ## overridable function to handle responses with unknown status codes
-    # @param call_type    'raw' or 'get'
-    # @param url          the url that was called
-    # @param info         the associated info from the dict for this url
-    # @param content      the returned content
-    # @param status_code  the response status code
-    def handle_unknown_status_code(self, call_type, url, info, content, status_code):
-        self._log.err(f'({call_type}): unknown status code in response: assuming {status_code}')
-        self._log.err(f'   url    : {url} {info[1]}')
-        self._log.err(f'   content: "{content}"')
-
-    # --- private from here on
+    # === private from here on
 
     ## used to simulate a Response object when there isn't one e.g. nginx 444s
     @dataclass
@@ -323,10 +266,10 @@ class AsyncUrlCallerBase:
             except aiohttp.ClientError as excp:
                 done = self._check_client_error(done, excp, key, info, cb_get)
             except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                self.handle_excp_reset_error(excp, call_type, key, info)
+                self._cb_handle_excp_reset_error(excp, call_type, key, info)
                 done = True
             except Exception as excp:  # pylint: disable=broad-exception-caught
-                self.handle_excp_general(excp, call_type, key, info, response)
+                self._cb_handle_excp_general(excp, call_type, key, info, response)
                 done = True
 
     # -------------------
@@ -372,10 +315,10 @@ class AsyncUrlCallerBase:
                 except aiohttp.ClientError as excp:
                     done = self._check_client_error(done, excp, key, info, cb_raw)
                 except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                    self.handle_excp_reset_error(excp, call_type, key, info)
+                    self._cb_handle_excp_reset_error(excp, call_type, key, info)
                     done = True
                 except Exception as excp:  # pylint: disable=broad-exception-caught
-                    self.handle_excp_general(excp, call_type, key, info, response)
+                    self._cb_handle_excp_general(excp, call_type, key, info, response)
                     done = True
 
                 content = ''
@@ -393,7 +336,7 @@ class AsyncUrlCallerBase:
                         status_code = m.group(1)
                     else:
                         status_code = 600
-                        self.handle_unknown_status_code(call_type, key, info, content, status_code)
+                        self._cb_handle_unknown_status_code(call_type, key, info, content, status_code)
                     response = self.MockResponse(status=status_code, history={}, url=url, headers=None, reason='response is empty')
 
                 # close after the wait_for otherwise socket may close
@@ -405,8 +348,10 @@ class AsyncUrlCallerBase:
                 self._log.line(f'({call_type}) excp OSError occurred for connection, url:{url}. Does server exist?')
                 done = True
             except Exception as excp:  # pylint: disable=broad-exception-caught
-                self.handle_excp_general(excp, call_type, key, info, response)
+                self._cb_handle_excp_general(excp, call_type, key, info, response)
                 done = True
+
+    # === check functions
 
     # -------------------
     ## check and handle a timeout error exception.
@@ -423,7 +368,7 @@ class AsyncUrlCallerBase:
     def _check_timeout_error(self, done, excp, start_time, key, info, loop):
         elapsed = time.time() - start_time
         call_type = info[0]
-        self.handle_excp_timeout_error(excp, call_type, key, info, loop, elapsed)
+        self._cb_handle_excp_timeout_error(excp, call_type, key, info, loop, elapsed)
         if elapsed > self._max_timeout:
             done = True
         else:
@@ -451,6 +396,102 @@ class AsyncUrlCallerBase:
             done = True
         else:
             call_type = info[0]
-            self.handle_excp_client_error(excp, call_type, key, info)
+            self._cb_handle_excp_client_error(excp, call_type, key, info)
             done = True
         return done
+
+    # === default handlers & callbacks
+
+    # --------------------
+    ## a default callback function for GET URLs
+    # @param url       url w/ no scheme e.g. https://ip_addr
+    # @param info      triplet:
+    #                    *  0:  "raw" vs "get": for this call should be "get"
+    #                    *  1:  full url
+    #                    *  2:  additional callers info for this call e.g. list of IPs
+    # @param response  reference to response from call
+    # @param content   content returned by call
+    def _default_cb_get(self, url, info, response, content=None):
+        status_code = response.status
+
+        # url => url with no scheme
+        # info[0] => raw/get call
+        # info[1] => url (with scheme)
+        self._log.line(f'{info[0]}: {status_code} {url} {content}')
+
+    # --------------------
+    ## a default callback function for raw URLs
+    # @param url       url w/ no scheme e.g. https://ip_addr
+    # @param info      triplet:
+    #                    *  0:  "raw" vs "get": for this call should be "raw"
+    #                    *  1:  full url
+    #                    *  2:  additional callers info for this call e.g. list of IPs
+    # @param response  reference to response from call
+    # @param content   content returned by call
+    def _default_cb_raw(self, url, info, response, content):
+        status_code = response.status
+
+        # url => url with no scheme
+        # info[0] => raw/get call
+        # info[1] => url (with scheme)
+        self._log.line(f'{info[0]}: {status_code} {url} {content}')
+
+    # --------------------
+    ## default function to handle reporting general exceptions
+    # @param excp       reference to the exception
+    # @param call_type  'raw' or 'get'
+    # @param url        the url that was called
+    # @param info       the associated info from the dict for this url
+    # @param response   the response from the call
+    def _default_excp_general(self, excp, call_type, url, info, response):
+        self._log.err(f'({call_type}) General excp: unexpected error: {type(excp).__name__}')
+        self._log.err(f'  url  : {url}')
+        self._log.err(f'  full : {info[1]}')
+        if response is not None:
+            redir_url = response.headers.get('Location')
+            if redir_url is not None:
+                self._log.err(f'  redir: {redir_url}')
+
+    # --------------------
+    ## default function to handle reporting TimeoutError exceptions
+    # @param excp       reference to the exception
+    # @param call_type  'raw' or 'get'
+    # @param url        the url that was called
+    # @param info       the associated info from the dict for this url
+    # @param loop       which delay loop
+    # @param elapsed    total time elasped since the call was invoked
+    def _default_excp_timeout_error(self, excp, call_type, url, info, loop, elapsed):
+        self._log.err(f'({call_type}) Timeout excp occurred, loop:{loop: >3} elapsed:{round(elapsed, 1)} {type(excp).__name__}')
+        self._log.err(f'      {loop: >3}] {url} {info[1]}')
+
+    # --------------------
+    ## default function to handle reporting ClientError exceptions
+    # @param excp       reference to the exception
+    # @param call_type  'raw' or 'get'
+    # @param url        the url that was called
+    # @param info       the associated info from the dict for this url
+    def _default_excp_client_error(self, excp, call_type, url, info):
+        self._log.err(f'({call_type}) ClientError excp occurred: {type(excp).__name__}')
+        self._log.err(f'      {url} {info[1]}')
+
+    # --------------------
+    ## default function to handle reporting ResetError or IncompleteReadError exceptions
+    # @param excp       reference to the exception
+    # @param call_type  'raw' or 'get'
+    # @param url        the url that was called
+    # @param info       the associated info from the dict for this url
+    def _default_excp_reset_error(self, excp, call_type, url, info):
+        self._log.err(f'({call_type}) Reset excp occurred: {type(excp).__name__}')
+        self._log.err(f'      {url} {info[1]}')
+
+    # --------------------
+    ## default function to handle responses with unknown status codes
+    # @param call_type    'raw' or 'get'
+    # @param url          the url that was called
+    # @param info         the associated info from the dict for this url
+    # @param content      the returned content
+    # @param status_code  the response status code
+    def _default_unknown_status_code(self, call_type, url, info, content, status_code):
+        self._log.err(f'({call_type}): unknown status code in response: assuming {status_code}')
+        self._log.err(f'   url    : {url} {info[1]}')
+        self._log.err(f'   content: "{content}"')

@@ -3,15 +3,25 @@ import socket
 import struct
 from dataclasses import dataclass
 
-server_instance = None
+_server_instance = None
+
+
+# -------------------
+@dataclass
+class CallInfo:
+    writer: any = None
+    instruction: str = ''
+    parts: list = ''
+    call_type: str = ''
+    page: str = ''
+    status_code: int = 0
+    response: str = ''
 
 
 # -------------------
 ##  Read the HTTP request line
 #   e.g. "GET /410 HTTP/1.1\r\n"
 async def handle_client(reader, writer):
-    global _server_instance
-
     # read request e.g., "GET /410 HTTP/1.1\r\n"
     data = await reader.readline()
     request_line = data.decode().strip()
@@ -22,16 +32,6 @@ async def handle_client(reader, writer):
         writer.close()
         await writer.wait_closed()
         return
-
-    @dataclass
-    class CallInfo:
-        writer: any = None
-        instruction: str = ''
-        parts: list = ''
-        call_type: str = ''
-        page: str = ''
-        status_code: int = 0
-        response: str = ''
 
     call_info = CallInfo()
     call_info.writer = writer
@@ -57,7 +57,9 @@ async def handle_client(reader, writer):
         await handle_excp_incomplete_read_error(call_info)
         return
 
+    print(f'page: {call_info.page}')
     if call_info.page == 'exit':
+        print('DBG handling exit server page')
         handle_exit(call_info)
     elif call_info.page in ('home', 'redir-dest'):
         handle_normal_page(call_info)
@@ -67,6 +69,8 @@ async def handle_client(reader, writer):
         handle_status_code_page(call_info)
     elif call_info.page == 'excp-general':
         handle_excp_general(call_info)
+    elif call_info.page == 'excp-client-error':
+        handle_excp_client_error(call_info)
     else:
         print('BUG : unknown request type', flush=True)
         print(f'BUG : call_type:{call_info.call_type} inst:{call_info.instruction} status_code:{call_info.status_code}', flush=True)
@@ -78,7 +82,7 @@ async def handle_client(reader, writer):
 
     if call_info.page == 'exit':
         if _server_instance:
-            print('srvr: closing instance')
+            print('srvr: closing instance', flush=True)
             _server_instance.close()
 
 
@@ -224,13 +228,12 @@ async def handle_excp_incomplete_read_error(call_info):
 
 
 # -------------------
-# Send random binary corruption that violates the HTTP protocol completely
+# cause cb_get to generate a mock Exception
 def handle_excp_general(call_info):
     call_info.status_code = 200
     log_info(call_info)
     print('    : cause general excp on client', flush=True)
 
-    # Send a string that completely violates the HTTP protocol status line
     response_body = 'mock_excp_general\r\n'
     call_info.response = ''
     call_info.response += f'HTTP/1.1 {call_info.status_code} OK\r\n'
@@ -249,8 +252,25 @@ def handle_excp_general(call_info):
 
 
 # -------------------
+# cause cb_get to generate a mock ClientError
+def handle_excp_client_error(call_info):
+    call_info.status_code = 200
+    log_info(call_info)
+    print('    : cause client error excp on client', flush=True)
+
+    response_body = 'mock_excp_client_error\r\n'
+    call_info.response = ''
+    call_info.response += f'HTTP/1.1 {call_info.status_code} OK\r\n'
+    call_info.response += 'Content-Type: text/plain\r\n'
+    call_info.response += f'Content-Length: {len(response_body)}\r\n'
+    call_info.response += 'Connection: close\r\n'
+    call_info.response += '\r\n'
+    call_info.response += f'{response_body}'
+
+
+# -------------------
 async def run_server():
-    global _server_instance
+    global _server_instance  # pylint: disable=global-statement
 
     port = 8001
     _server_instance = await asyncio.start_server(
