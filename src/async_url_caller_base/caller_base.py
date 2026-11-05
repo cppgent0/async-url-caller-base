@@ -67,8 +67,11 @@ class AsyncUrlCallerBase:
     #
     # @param new_val   the new multiplier value
     def _set_thread_multiplier(self, new_val):
-        if new_val != 0:
-            self._thread_multiplier = new_val
+        if new_val == 0:
+            self._log.err('thread_multipler can not be 0, skipping')
+            return
+
+        self._thread_multiplier = new_val
 
     ## getter for thread multiplier
     thread_multiplier = property(fset=_set_thread_multiplier)
@@ -87,9 +90,18 @@ class AsyncUrlCallerBase:
     # @param timeout      the individual timeout for each call
     # @param delay        the delay between calls
     def set_timeouts(self, max_timeout, timeout, delay):
-        self._max_timeout = max_timeout
-        self._timeout = timeout
-        self._delay = delay
+        if max_timeout == -1:
+            self._max_timeout = 9.0
+        else:
+            self._max_timeout = max_timeout
+        if timeout == -1:
+            self._timeout = 4.0
+        else:
+            self._timeout = timeout
+        if delay == -1:
+            self._delay = 0.300
+        else:
+            self._delay = delay
 
     # -------------------
     ## default - exclude a url from running in a normal get()
@@ -126,13 +138,13 @@ class AsyncUrlCallerBase:
         self._cb_handle_excp_client_error = cb_func
 
     # --------------------
-    ## set the callback function for ResetError exceptions
+    ## set the callback function for ResetError exceptions in raw() calls
     # @param cb_func   the callback function to use
     def set_excp_reset_error_cb(self, cb_func):
         self._cb_handle_excp_reset_error = cb_func
 
     # --------------------
-    ## set the callback function for handling unknown status codes
+    ## set the callback function for handling unknown status codes in raw() calls
     # @param cb_func   the callback function to use
     def set_unknown_status_code_cb(self, cb_func):
         self._cb_handle_unknown_status_code = cb_func
@@ -263,11 +275,14 @@ class AsyncUrlCallerBase:
                         done = True
             except asyncio.TimeoutError as excp:
                 done = self._check_timeout_error(done, excp, start_time, key, info, loop)
-            except aiohttp.ClientError as excp:
+            except (
+                aiohttp.ClientOSError,
+                aiohttp.ClientPayloadError,
+                aiohttp.ClientError,
+                aiohttp.InvalidURL,
+                asyncio.IncompleteReadError,
+            ) as excp:
                 done = self._check_client_error(done, excp, key, info, cb_get)
-            except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                self._cb_handle_excp_reset_error(excp, call_type, key, info)
-                done = True
             except Exception as excp:  # pylint: disable=broad-exception-caught
                 self._cb_handle_excp_general(excp, call_type, key, info, response)
                 done = True

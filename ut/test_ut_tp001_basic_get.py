@@ -40,6 +40,7 @@ class TestTp001BasicGet(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         # check /home page
         basic_urls = {
@@ -55,7 +56,6 @@ class TestTp001BasicGet(unittest.TestCase):
         urls, exp_calls = self.helper.get_info_from('get', basic_urls)
 
         self.helper.mut_init()
-        self.helper.mut.thread_multiplier = 1
         self.helper.mut.set_timeouts(1, 1, 1)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 

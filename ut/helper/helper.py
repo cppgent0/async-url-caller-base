@@ -40,8 +40,11 @@ class Helper:
         self.last_calls = {}
 
     # --------------------
-    def get_full_url(self, url):
-        return f'{self.server_http}{url}'
+    def get_full_url(self, call_info, url):
+        server_http = self.server_http
+        if 'http' in call_info:
+            server_http = call_info['http']
+        return f'{server_http}{url}'
 
     # === server related
 
@@ -123,7 +126,9 @@ class Helper:
             # *  0:  "raw" vs "get"
             # *  1:  full url (including scheme)
             # *  2:  additional info for this call required by cb_xx function
-            urls[url] = (call_type, f'{self.server_http}{url}', info)
+
+            server_http = self.get_full_url(info, url)
+            urls[url] = (call_type, f'{server_http}{url}', info)
 
             call_id = info['call-id']
             exp_status = info['status']
@@ -131,18 +136,18 @@ class Helper:
                 exp_content = info['content']
             else:
                 exp_content = f'Status: {exp_status}'
+
+            exp_redir = None
             if exp_status in [301, 302]:
                 exp_redir = info['redir-page']
-            else:
-                exp_redir = None
-            if url == '/excp-general':
-                exp_excp = 'Exception'
-            elif url == '/excp-client-error':
-                exp_excp = 'ClientError'
-            else:
-                exp_excp = None
+
+            exp_excp = None
+            if 'excp' in info:
+                exp_excp = info['excp']
+
             exp_calls[call_id] = {
                 'call-type': call_type,
+                'http': server_http,
                 'url': url,
                 'status': exp_status,
                 'content': exp_content,
@@ -151,21 +156,6 @@ class Helper:
                 'excp': exp_excp,
             }
 
-            # TODO is this need for allow_redirects=True?
-            # if exp_status in [301]:
-            #     # add dest page
-            #     call_id += 1
-            #     exp_status = 200
-            #     exp_content = f'Status: {exp_status}'
-            #     exp_calls[call_id] = {
-            #         'call-type': call_type,
-            #         'url': url,
-            #         'status': exp_status,
-            #         'content': exp_content,
-            #         'desc': 'redirect destination',
-            #         'redir-page': None,
-            #     }
-
         return urls, exp_calls
 
     # --------------------
@@ -173,7 +163,7 @@ class Helper:
         exp_url = exp_call_info['url']
         exp_call_type = exp_call_info['call-type']
         ut_ref.assertEqual(call_info['url'], exp_url)
-        ut_ref.assertEqual(call_info['full-url'], self.get_full_url(exp_url))
+        ut_ref.assertEqual(call_info['full-url'], self.get_full_url(exp_call_info, exp_url))
         ut_ref.assertEqual(call_info['act-call-type'], exp_call_type)
         ut_ref.assertEqual(call_info['req-call-type'], exp_call_type)
         ut_ref.assertEqual(call_info['act-desc'], exp_call_info['desc'])
@@ -186,6 +176,7 @@ class Helper:
 
     # --------------------
     def cb_get(self, url, info, response, content):
+        # print(f'@@@ cb_get: {url}')
         call_id = info[2]['call-id']
         self.call_count += 1
 
@@ -203,7 +194,7 @@ class Helper:
             'excp': None,
         }
         if call_id in self.last_calls:
-            self.log.bug(f'call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
+            self.log.bug(f'cb_get: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
         self.last_calls[call_id] = call_info
         self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
         self.log.line(f'   call type : {call_info["req-call-type"]}')
@@ -218,26 +209,6 @@ class Helper:
             redir_page = response.headers['Location']
             call_info['redir-page'] = redir_page
             self.log.line(f'   redir url : {redir_page}')
-
-            # # add
-            # call_id += 1
-            # if call_id in self.last_calls:
-            #     self.log.bug(
-            #         f'call-id:{call_id} for redir: {call_info["redir-page"]} is already in self.last_calls: {self.last_calls[call_id]}'
-            #     )
-
-            # call_info = {
-            #     'call-count': self.call_count,
-            #     'url': url,
-            #     'act-call-type': 'get',
-            #     'req-call-type': info[0],
-            #     'full-url': info[1],
-            #     'act-desc': info[2]['desc'],
-            #     'act-status': response.status,
-            #     'redir-page': redir_page,
-            #     'content': None,
-            # }
-            # self.last_calls[call_id] = call_info
 
         # simulate thrown exceptions
         if call_info['content'] == 'mock_excp_general':
@@ -255,18 +226,92 @@ class Helper:
         # self.log.dbg(f'@@ handle_excp_general: {info}')
         call_id = info[2]['call-id']
         if call_id not in self.last_calls:
-            self.log.bug(f'call-id:{call_id} missing in self.last_calls')
+            self.log.bug(f'handle_excp_general: call-id:{call_id} missing in self.last_calls')
             return
         call_info = self.last_calls[call_id]
         call_info['excp'] = type(excp).__name__
         self.log.line(f'   excp      : {call_info["excp"]} (general)')
 
     # --------------------
-    def handle_excp_client_error(self, excp, _call_type, _url, info):
-        call_id = info[2]['call-id']
-        if call_id not in self.last_calls:
-            self.log.bug(f'call-id:{call_id} missing in self.last_calls')
-            return
-        call_info = self.last_calls[call_id]
+    def handle_excp_client_error(self, excp, call_type, url, info):
+        excp_name = type(excp).__name__
+        if excp_name in [
+            'ClientConnectorError',
+            'ClientOSError',
+            'ClientPayloadError',
+            'NonHttpUrlClientError',
+        ]:
+            call_id = info[2]['call-id']
+            self.call_count += 1
+            # TODO move this to a common function
+            call_info = {
+                'call-count': self.call_count,
+                'url': url,
+                'act-call-type': call_type,
+                'req-call-type': info[0],
+                'full-url': info[1],
+                'act-desc': info[2]['desc'],
+                'act-status': 444,
+                'redir-page': None,
+                'content': None,
+                'excp': excp_name,
+            }
+            if call_id in self.last_calls:
+                self.log.bug(f'call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
+            self.last_calls[call_id] = call_info
+            self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
+            self.log.line(f'   call type : {call_info["req-call-type"]}')
+            self.log.line(f'   full url  : {call_info["full-url"]}')
+            self.log.line(f'   exp desc  : {call_info["act-desc"]}')
+            self.log.line(f'   act status: {call_info["act-status"]}')
+            self.log.line('   content   : None')
+        else:
+            call_id = info[2]['call-id']
+            if call_id not in self.last_calls:
+                self.log.bug(f'handle_excp_client_error: call-id:{call_id} missing in self.last_calls')
+                return
+            call_info = self.last_calls[call_id]
         call_info['excp'] = type(excp).__name__
         self.log.line(f'   excp      : {call_info["excp"]} (clienterror)')
+
+    # --------------------
+    def handle_timeout_error(self, excp, call_type, url, info, loop, elapsed):
+        # self.log.dbg(f'@@ handle_timeout_error: {info}')
+        call_id = info[2]['call-id']
+        self.call_count += 1
+        if call_id not in self.last_calls:
+            call_info = {
+                'call-count': self.call_count,
+                'url': url,
+                'act-call-type': call_type,
+                'req-call-type': info[0],
+                'full-url': info[1],
+                'act-desc': info[2]['desc'],
+                'act-status': None,
+                'redir-page': None,
+                'content': '',
+                'excp': None,
+            }
+            self.last_calls[call_id] = call_info
+
+        call_info = self.last_calls[call_id]
+
+        # track number of loops
+        loop_info = f'{loop}={round(elapsed, 1)};'
+        call_info['content'] += loop_info
+        self.log.line(f'   loop      : {loop_info}')
+
+        call_info['excp'] = type(excp).__name__
+        self.log.line(f'   excp      : {call_info["excp"]} (timeout)')
+
+    # TODO del; may apply for raw(0 call)
+    # # --------------------
+    # def handle_excp_conn_reset_error(self, excp, _call_type, _url, info):
+    #     self.log.dbg('@@@ handle_excp_conn_reset_error')
+    #     call_id = info[2]['call-id']
+    #     if call_id not in self.last_calls:
+    #         self.log.bug(f'handle_excp_conn_reset_error: call-id:{call_id} missing in self.last_calls')
+    #         return
+    #     call_info = self.last_calls[call_id]
+    #     call_info['excp'] = type(excp).__name__
+    #     self.log.line(f'   excp      : {call_info["excp"]} (reseterror)')
