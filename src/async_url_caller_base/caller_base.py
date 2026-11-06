@@ -39,10 +39,12 @@ class AsyncUrlCallerBase:
         ## allow redirect status codes
         self._allow_redirects = True
 
+        ## max number of retry loops when a timeout occurs
+        self._max_loops = 2
         ## max time out to wait for a response
         self._max_timeout = 9.0
-        ## the timeout per wait
-        self._timeout = 4.0
+        ## the timeout for socket connect and for socket read
+        self._base_timeout = 4.0
         ## how long to pause the async thread when a timeout occurs
         self._delay = 0.300
 
@@ -86,20 +88,32 @@ class AsyncUrlCallerBase:
 
     # --------------------
     ## set timeout parameters
+    # @param max_loops    the maximum number of times to retry
     # @param max_timeout  the maximum total accumulated timeout
-    # @param timeout      the individual timeout for each call
+    # @param timeouts     the individual timeout for socket connection and socket reads
     # @param delay        the delay between calls
-    def set_timeouts(self, max_timeout, timeout, delay):
-        if max_timeout == -1:
+    def set_timeouts(self, max_loops=None, max_timeout=None, timeouts=None, delay=None):
+        if max_loops is None or max_loops <= 0:
+            # reset to default
+            self._max_loops = 2
+        else:
+            self._max_loops = max_loops
+
+        if max_timeout is None or max_timeout <= 0:
+            # reset to default
             self._max_timeout = 9.0
         else:
             self._max_timeout = max_timeout
-        if timeout == -1:
-            self._timeout = 4.0
+
+        if timeouts is None or timeouts <= 0:
+            # reset to default
+            self._base_timeout = 4.0
         else:
-            self._timeout = timeout
-        if delay == -1:
-            self._delay = 0.300
+            self._base_timeout = timeouts
+
+        if delay is None or delay <= 0:
+            # reset to default
+            self._delay = 4.0
         else:
             self._delay = delay
 
@@ -174,9 +188,9 @@ class AsyncUrlCallerBase:
         if not cb_raw:
             cb_raw = self._default_cb_raw
 
-        time_start = time.time()
+        time_start = time.monotonic()
         asyncio.run(self._run_tests_async(urls, cb_get, cb_raw, need_content))
-        elapsed = time.time() - time_start
+        elapsed = time.monotonic() - time_start
         return elapsed
 
     # === private from here on
@@ -206,11 +220,16 @@ class AsyncUrlCallerBase:
         self._log.line(f'{self._tag}: num cpus: {os.cpu_count()}, threads: {num_threads}')
         semaphore = asyncio.Semaphore(num_threads)
 
+        timeout_budget = aiohttp.ClientTimeout(connect=self._base_timeout, sock_read=self._base_timeout)
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
             'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3'
         }
-        async with aiohttp.ClientSession(headers=headers, connector=aiohttp.TCPConnector(ssl=self._ssl_context)) as session:
+        async with aiohttp.ClientSession(
+            timeout=timeout_budget,
+            headers=headers,
+            connector=aiohttp.TCPConnector(ssl=self._ssl_context),
+        ) as session:
             # --- async call to do a normal get
             async def bounded_fetch(url, info, cb_get, need_content):
                 # Acquire the semaphore to respect the concurrency limit
@@ -251,20 +270,21 @@ class AsyncUrlCallerBase:
 
         done = False
         loop = 0
-        start_time = time.time()
-        while not done:
+        start_time = time.monotonic()
+        # tru
+        while not done and loop < self._max_loops:
             loop += 1
 
             try:
                 async with session.get(
-                    url, timeout=self._timeout, ssl=self._ssl_context, allow_redirects=self._allow_redirects
+                    url, timeout=self._base_timeout, ssl=self._ssl_context, allow_redirects=self._allow_redirects
                 ) as response:
                     if need_content:
                         content = await response.read()
                     else:
                         content = None
                     if response.status == 503:
-                        elapsed = time.time() - start_time
+                        elapsed = time.monotonic() - start_time
                         if (elapsed) > self._max_timeout:
                             done = True
                         else:
@@ -313,7 +333,7 @@ class AsyncUrlCallerBase:
 
         done = False
         loop = 0
-        start_time = time.time()
+        start_time = time.monotonic()
         while not done:
             loop += 1
 
@@ -324,7 +344,7 @@ class AsyncUrlCallerBase:
                 await writer.drain()  # Ensure buffer is flushed
 
                 try:
-                    response = await asyncio.wait_for(reader.read(10), timeout=self._timeout)
+                    response = await asyncio.wait_for(reader.read(10), timeout=self._base_timeout)
                 except asyncio.TimeoutError as excp:
                     done = self._check_timeout_error(done, excp, start_time, key, info, loop)
                 except aiohttp.ClientError as excp:
@@ -381,7 +401,11 @@ class AsyncUrlCallerBase:
     # @param loop        the current loop counter
     # @return the updated done value
     def _check_timeout_error(self, done, excp, start_time, key, info, loop):
-        elapsed = time.time() - start_time
+        if done:
+            # already claimed to be done
+            return done
+
+        elapsed = time.monotonic() - start_time
         call_type = info[0]
         self._cb_handle_excp_timeout_error(excp, call_type, key, info, loop, elapsed)
         if elapsed > self._max_timeout:
@@ -432,6 +456,8 @@ class AsyncUrlCallerBase:
         # url => url with no scheme
         # info[0] => raw/get call
         # info[1] => url (with scheme)
+        if content:
+            content = content.decode('utf-8').strip()
         self._log.line(f'{info[0]}: {status_code} {url} {content}')
 
     # --------------------
@@ -449,6 +475,8 @@ class AsyncUrlCallerBase:
         # url => url with no scheme
         # info[0] => raw/get call
         # info[1] => url (with scheme)
+        if content:
+            content = content.decode('utf-8').strip()
         self._log.line(f'{info[0]}: {status_code} {url} {content}')
 
     # --------------------

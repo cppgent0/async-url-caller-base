@@ -72,3 +72,46 @@ class TestTp002BasicRaw(unittest.TestCase):
         # self.assertFalse(self.helper.is_server_running())
 
         # # sudo lsof -nP -iTCP:8001 -sTCP:LISTEN
+
+
+# TODO del; note: may apply for raw
+# -------------------
+# # @pytest.mark.skip(reason='skip')
+# def test_tp003_excp_conn_reset_error(self):
+#     self.helper.log.ut_clear()
+
+#     if self.helper.is_server_running():
+#         self.helper.exit_server()
+
+#     self.assertFalse(self.helper.is_server_running())
+#     self.helper.start_server()
+
+#     basic_urls = {
+#         '/excp-connection-reset-error': {
+#             'call-id': 1,
+#             'status': 500,
+#             'desc': 'gen excp',
+#             'content': '',
+#             'excp': None,
+#             # 'excp': 'ConnectionResetError',
+#         },
+#     }
+
+#     urls, exp_calls = self.helper.get_info_from('get', basic_urls)
+
+#     self.helper.mut_init()
+#     self.helper.mut.thread_multiplier = 1
+#     self.helper.mut.set_excp_reset_error_cb(self.helper.handle_excp_conn_reset_error)
+#     self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
+
+#     self.helper.print_utlines('here1')
+
+#     self.assertEqual(len(self.helper.last_calls), 1)
+#     for call_id, act_call_info in self.helper.last_calls.items():
+#         self.assertIn(call_id, exp_calls)
+#         exp_call_info = exp_calls[call_id]
+#         self.helper.assert_call_info(self, act_call_info, exp_call_info)
+
+#     # all done, do some cleanup
+#     self.helper.exit_server()
+#     self.assertFalse(self.helper.is_server_running())

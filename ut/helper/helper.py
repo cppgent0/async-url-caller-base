@@ -27,6 +27,7 @@ class Helper:
 
         self.call_count = 0
         self.last_calls = {}
+        self.cb_get_quiet = False
 
     # === log related
     def print_utlines(self, prefix=''):
@@ -38,13 +39,7 @@ class Helper:
     # === mut related
     def mut_init(self):
         self.last_calls = {}
-
-    # --------------------
-    def get_full_url(self, call_info, url):
-        server_http = self.server_http
-        if 'http' in call_info:
-            server_http = call_info['http']
-        return f'{server_http}{url}'
+        self.cb_get_quiet = False
 
     # === server related
 
@@ -117,9 +112,20 @@ class Helper:
         time.sleep(0.200)
 
     # --------------------
+    def get_full_url(self, server_http, url):
+        return f'{server_http}{url}'
+
+    # --------------------
+    def get_server_http(self, call_info):
+        server_http = self.server_http
+        if 'http' in call_info:
+            server_http = call_info['http']
+        return server_http
+
+    # --------------------
     def get_info_from(self, call_type, basic_urls):
         urls = {}
-        exp_calls = {}
+        call_exp_info = {}
         for url, info in basic_urls.items():
             if url in urls:
                 print(f'warn: duplicate url: {url}, overwriting')
@@ -127,8 +133,9 @@ class Helper:
             # *  1:  full url (including scheme)
             # *  2:  additional info for this call required by cb_xx function
 
-            server_http = self.get_full_url(info, url)
-            urls[url] = (call_type, f'{server_http}{url}', info)
+            server_http = self.get_server_http(info)
+            full_url = self.get_full_url(server_http, url)
+            urls[url] = (call_type, full_url, info)
 
             call_id = info['call-id']
             exp_status = info['status']
@@ -145,10 +152,11 @@ class Helper:
             if 'excp' in info:
                 exp_excp = info['excp']
 
-            exp_calls[call_id] = {
+            call_exp_info[call_id] = {
                 'call-type': call_type,
                 'http': server_http,
                 'url': url,
+                'full-url': full_url,
                 'status': exp_status,
                 'content': exp_content,
                 'desc': info['desc'],
@@ -156,14 +164,14 @@ class Helper:
                 'excp': exp_excp,
             }
 
-        return urls, exp_calls
+        return urls, call_exp_info
 
     # --------------------
     def assert_call_info(self, ut_ref, call_info, exp_call_info):
         exp_url = exp_call_info['url']
         exp_call_type = exp_call_info['call-type']
         ut_ref.assertEqual(call_info['url'], exp_url)
-        ut_ref.assertEqual(call_info['full-url'], self.get_full_url(exp_call_info, exp_url))
+        ut_ref.assertEqual(call_info['full-url'], exp_call_info['full-url'])
         ut_ref.assertEqual(call_info['act-call-type'], exp_call_type)
         ut_ref.assertEqual(call_info['req-call-type'], exp_call_type)
         ut_ref.assertEqual(call_info['act-desc'], exp_call_info['desc'])
@@ -196,19 +204,22 @@ class Helper:
         if call_id in self.last_calls:
             self.log.bug(f'cb_get: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
         self.last_calls[call_id] = call_info
-        self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
-        self.log.line(f'   call type : {call_info["req-call-type"]}')
-        self.log.line(f'   full url  : {call_info["full-url"]}')
-        self.log.line(f'   exp desc  : {call_info["act-desc"]}')
-        self.log.line(f'   act status: {call_info["act-status"]}')
+        if not self.cb_get_quiet:
+            self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
+            self.log.line(f'   call type : {call_info["req-call-type"]}')
+            self.log.line(f'   full url  : {call_info["full-url"]}')
+            self.log.line(f'   exp desc  : {call_info["act-desc"]}')
+            self.log.line(f'   act status: {call_info["act-status"]}')
 
         call_info['content'] = content.decode('utf-8').strip()
-        self.log.line(f'   content   : "{call_info["content"]}"')
+        if not self.cb_get_quiet:
+            self.log.line(f'   content   : "{call_info["content"]}"')
 
         if response.status in [301, 302]:
             redir_page = response.headers['Location']
             call_info['redir-page'] = redir_page
-            self.log.line(f'   redir url : {redir_page}')
+            if not self.cb_get_quiet:
+                self.log.line(f'   redir url : {redir_page}')
 
         # simulate thrown exceptions
         if call_info['content'] == 'mock_excp_general':
@@ -303,6 +314,7 @@ class Helper:
 
         call_info['excp'] = type(excp).__name__
         self.log.line(f'   excp      : {call_info["excp"]} (timeout)')
+        return True
 
     # TODO del; may apply for raw(0 call)
     # # --------------------

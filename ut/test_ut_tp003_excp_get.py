@@ -2,10 +2,19 @@ import unittest
 
 from ut.helper.helper import Helper
 
-
 # -------------------
-## UT for excps
-class TestTp003Excp(unittest.TestCase):
+## UT for excps when running cb_get()
+# ok asyncio.TimeoutError - run out of loops or max timeout
+# ok aiohttp.InvalidURL   - ClientError subclass; Malformed HTTP headers / bad status line
+# ok aiohttp.ClientError
+# ok ClientOSError
+# ok OSError              - caused by a socket reset
+# ok ClientPayloadError
+# ok Exception
+# ok ClientConnectorError - server not running
+
+
+class TestTp003ExcpGet(unittest.TestCase):
     # --------------------
     ## done once at start of the unit test suite
     @classmethod
@@ -58,7 +67,7 @@ class TestTp003Excp(unittest.TestCase):
         self.helper.mut.set_excp_client_error_cb(self.helper.handle_excp_client_error)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
-        self.helper.print_utlines('here1')
+        self.helper.print_utlines('client_conn excp')
 
         # excp shows up as a "call"
         self.assertEqual(len(self.helper.last_calls), 1)
@@ -80,6 +89,7 @@ class TestTp003Excp(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         basic_urls = {
             '/excp-general': {'call-id': 1, 'status': 200, 'desc': 'gen excp', 'content': 'mock_excp_general', 'excp': 'Exception'},
@@ -113,6 +123,7 @@ class TestTp003Excp(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         basic_urls = {
             '/excp-client-error': {
@@ -152,6 +163,7 @@ class TestTp003Excp(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         basic_urls = {
             '/excp-client-payload-error': {
@@ -192,6 +204,7 @@ class TestTp003Excp(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         basic_urls = {
             '/excp-client-invalid_url': {
@@ -233,6 +246,7 @@ class TestTp003Excp(unittest.TestCase):
 
         self.assertFalse(self.helper.is_server_running())
         self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
         basic_urls = {
             '/excp-timeout-error': {
@@ -248,7 +262,8 @@ class TestTp003Excp(unittest.TestCase):
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1
-        self.helper.mut.set_timeouts(0.500, 0.260, 0.100)
+        # allow 3 loops, but the max_timeout kicks in
+        self.helper.mut.set_timeouts(max_loops=3, max_timeout=0.500, timeouts=0.260, delay=0.100)
         self.helper.mut.set_excp_timeout_error_cb(self.helper.handle_timeout_error)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
@@ -267,61 +282,3 @@ class TestTp003Excp(unittest.TestCase):
         self.assertFalse(self.helper.is_server_running())
 
     # sudo lsof -nP -iTCP:8001 -sTCP:LISTEN
-
-    # TODO check these are done for cb_get()
-    # -1 asyncio.TimeoutError
-    # ok aiohttp.InvalidURL          (subclass of ClientError) (Malformed HTTP headers / bad status line)
-    # ok aiohttp.ClientError
-    # ok ClientOSError
-    # ok OSError (caused by a socket reset)
-    # ok ClientPayloadError
-    # ok Exception
-    # ok ClientConnectorError (server not running)
-
-    # TODO '/excp-timeout-error': {'desc': 'gen excp asyncio.TimeoutError'},
-    # TODO '/excp-incomplete-read-error': {'desc': 'gen excp asyncio.IncompleteReadError'},
-    # TODO '/excp-connection-reset-error': {'desc': 'gen excp ConnectionResetError'},
-    # TODO '/excp-client-response-error' : {}
-
-
-# TODO del; note: may apply for raw
-# -------------------
-# # @pytest.mark.skip(reason='skip')
-# def test_tp003_excp_conn_reset_error(self):
-#     self.helper.log.ut_clear()
-
-#     if self.helper.is_server_running():
-#         self.helper.exit_server()
-
-#     self.assertFalse(self.helper.is_server_running())
-#     self.helper.start_server()
-
-#     basic_urls = {
-#         '/excp-connection-reset-error': {
-#             'call-id': 1,
-#             'status': 500,
-#             'desc': 'gen excp',
-#             'content': '',
-#             'excp': None,
-#             # 'excp': 'ConnectionResetError',
-#         },
-#     }
-
-#     urls, exp_calls = self.helper.get_info_from('get', basic_urls)
-
-#     self.helper.mut_init()
-#     self.helper.mut.thread_multiplier = 1
-#     self.helper.mut.set_excp_reset_error_cb(self.helper.handle_excp_conn_reset_error)
-#     self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
-
-#     self.helper.print_utlines('here1')
-
-#     self.assertEqual(len(self.helper.last_calls), 1)
-#     for call_id, act_call_info in self.helper.last_calls.items():
-#         self.assertIn(call_id, exp_calls)
-#         exp_call_info = exp_calls[call_id]
-#         self.helper.assert_call_info(self, act_call_info, exp_call_info)
-
-#     # all done, do some cleanup
-#     self.helper.exit_server()
-#     self.assertFalse(self.helper.is_server_running())
