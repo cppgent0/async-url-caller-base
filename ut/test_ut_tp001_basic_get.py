@@ -33,6 +33,8 @@ class TestTp001BasicGet(unittest.TestCase):
     # -------------------
     # @pytest.mark.skip(reason='skip')
     def test_tp001_basic(self):
+        print(f'mut version: {self.helper.mut.version}')
+
         self.helper.log.ut_clear()
 
         if self.helper.is_server_running():
@@ -59,7 +61,7 @@ class TestTp001BasicGet(unittest.TestCase):
         self.helper.mut.set_timeouts(1, 1, 1)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
-        self.helper.print_utlines('here1')
+        self.helper.print_utlines('tp001 basic get')
 
         self.assertEqual(len(self.helper.last_calls), 7)
         for call_id, act_call_info in self.helper.last_calls.items():

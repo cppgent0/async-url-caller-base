@@ -8,6 +8,8 @@ from dataclasses import dataclass
 import aiohttp
 from falcon_logger import FalconLogger
 
+from .constants import Constants
+
 
 # --------------------
 ## do async calls for a URL list
@@ -61,6 +63,12 @@ class AsyncUrlCallerBase:
         self._cb_handle_excp_reset_error = self._default_excp_reset_error
         ## set default handler for unknown status code
         self._cb_handle_unknown_status_code = self._default_unknown_status_code
+
+    # --------------------
+    ## return current version string
+    # @return current version string
+    def version(self):
+        return Constants.version
 
     # --------------------
     ## the thread multiplier.
