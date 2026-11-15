@@ -10,6 +10,21 @@ from src.async_url_caller_base.caller_base import AsyncUrlCallerBase
 
 
 # --------------------
+class ModuleUnderTest(AsyncUrlCallerBase):
+    # -------------------
+    def is_excluded_get(self, url):
+        if url == '/excluded':
+            return True
+        return False
+
+    # -------------------
+    def is_excluded_raw(self, url):
+        if url.startswith('ABCD '):
+            return True
+        return False
+
+
+# --------------------
 class Helper:
     # --------------------
     def __init__(self):
@@ -27,19 +42,19 @@ class Helper:
 
         self.call_count = 0
         self.last_calls = {}
-        self.cb_get_quiet = False
+        self.cb_verbose = True
 
     # === log related
     def print_utlines(self, prefix=''):
-
-        print(f'dbg {prefix}: ut lines: {len(self.log.ut_lines)}')
-        for lineno, line in enumerate(self.log.ut_lines):
-            print(f'dbg {lineno: >3}: {line}')
+        if self.cb_verbose:
+            print(f'dbg {prefix}: ut lines: {len(self.log.ut_lines)}')
+            for lineno, line in enumerate(self.log.ut_lines):
+                print(f'dbg {lineno: >3}: {line}')
 
     # === mut related
     def mut_init(self):
         self.last_calls = {}
-        self.cb_get_quiet = False
+        self.cb_verbose = True
 
     # === server related
 
@@ -186,6 +201,9 @@ class Helper:
     # --------------------
     def cb_get(self, url, info, response, content):
         # print(f'@@@ cb_get: {url}')
+        if url == '/exit':
+            return
+
         call_id = info[2]['call-id']
         self.call_count += 1
 
@@ -205,7 +223,7 @@ class Helper:
         if call_id in self.last_calls:
             self.log.bug(f'cb_get: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
         self.last_calls[call_id] = call_info
-        if not self.cb_get_quiet:
+        if self.cb_verbose:
             self.log.line(f'get: {call_info["call-count"]}] url: {call_info["url"]}')
             self.log.line(f'   call type : {call_info["req-call-type"]}')
             self.log.line(f'   full url  : {call_info["full-url"]}')
@@ -213,13 +231,13 @@ class Helper:
             self.log.line(f'   act status: {call_info["act-status"]}')
 
         call_info['content'] = content.decode('utf-8').strip()
-        if not self.cb_get_quiet:
+        if self.cb_verbose:
             self.log.line(f'   content   : "{call_info["content"]}"')
 
         if response.status in [301, 302]:
             redir_page = response.headers['Location']
             call_info['redir-page'] = redir_page
-            if not self.cb_get_quiet:
+            if self.cb_verbose:
                 self.log.line(f'   redir url : {redir_page}')
 
         # simulate thrown exceptions
@@ -251,7 +269,7 @@ class Helper:
         if call_id in self.last_calls:
             self.log.bug(f'cb_raw: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
         self.last_calls[call_id] = call_info
-        if not self.cb_get_quiet:
+        if self.cb_verbose:
             self.log.line(f'raw: {call_info["call-count"]}] url: {call_info["url"]}')
             self.log.line(f'   call type : {call_info["req-call-type"]}')
             self.log.line(f'   full url  : {call_info["full-url"]}')
@@ -259,7 +277,7 @@ class Helper:
             self.log.line(f'   act status: {call_info["act-status"]}')
 
         call_info['content'] = info[2]['content']
-        if not self.cb_get_quiet:
+        if self.cb_verbose:
             self.log.line(f'   content   : "{call_info["content"]}"')
 
         # simulate thrown exceptions
@@ -282,7 +300,8 @@ class Helper:
             return
         call_info = self.last_calls[call_id]
         call_info['excp'] = type(excp).__name__
-        self.log.line(f'   excp      : {call_info["excp"]} (general)')
+        if self.cb_verbose:
+            self.log.line(f'   excp      : {call_info["excp"]} (general)')
 
     # --------------------
     def handle_excp_client_error(self, excp, call_type, url, info):
@@ -312,12 +331,13 @@ class Helper:
             if call_id in self.last_calls:
                 self.log.bug(f'call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
             self.last_calls[call_id] = call_info
-            self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
-            self.log.line(f'   call type : {call_info["req-call-type"]}')
-            self.log.line(f'   full url  : {call_info["full-url"]}')
-            self.log.line(f'   exp desc  : {call_info["act-desc"]}')
-            self.log.line(f'   act status: {call_info["act-status"]}')
-            self.log.line('   content   : None')
+            if self.cb_verbose:
+                self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
+                self.log.line(f'   call type : {call_info["req-call-type"]}')
+                self.log.line(f'   full url  : {call_info["full-url"]}')
+                self.log.line(f'   exp desc  : {call_info["act-desc"]}')
+                self.log.line(f'   act status: {call_info["act-status"]}')
+                self.log.line('   content   : None')
         else:
             call_id = info[2]['call-id']
             if call_id not in self.last_calls:
@@ -325,7 +345,8 @@ class Helper:
                 return
             call_info = self.last_calls[call_id]
         call_info['excp'] = type(excp).__name__
-        self.log.line(f'   excp      : {call_info["excp"]} (clienterror)')
+        if self.cb_verbose:
+            self.log.line(f'   excp      : {call_info["excp"]} (clienterror)')
 
     # --------------------
     def handle_timeout_error(self, excp, call_type, url, info, loop, elapsed):
@@ -352,8 +373,10 @@ class Helper:
         # track number of loops
         loop_info = f'{loop}={round(elapsed, 1)};'
         call_info['content'] += loop_info
-        self.log.line(f'   loop      : {loop_info}')
+        if self.cb_verbose:
+            self.log.line(f'   loop      : {loop_info}')
 
         call_info['excp'] = type(excp).__name__
-        self.log.line(f'   excp      : {call_info["excp"]} (timeout)')
+        if self.cb_verbose:
+            self.log.line(f'   excp      : {call_info["excp"]} (timeout)')
         return True

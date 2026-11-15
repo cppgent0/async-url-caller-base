@@ -88,18 +88,24 @@ class TestTp011DefaultRaw(unittest.TestCase):
         urls, _ = self.helper.get_info_from('raw', basic_urls)
 
         self.helper.mut_init()
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.thread_multiplier = 1
         self.helper.mut.set_raw_params(self.helper.server_host, self.helper.server_port)
         self.helper.mut.run_all_tests(urls, cb_raw=self.helper.cb_raw, need_content=True, allow_redirects=False, is_https=False)
 
         self.helper.print_utlines('tp011 default general')
 
-        self.assertEqual(len(self.helper.log.ut_lines), 4)
+        self.assertEqual(len(self.helper.log.ut_lines), 10)
         self.assertEqual(self.helper.log.ut_lines[0], 'AsyncUrlCallerBase: num cpus: 12, threads: 12')
-        self.assertEqual(self.helper.log.ut_lines[1], '(raw) General excp: unexpected error: Exception')
-        self.assertEqual(self.helper.log.ut_lines[2], '  url  : PATCH /excp-general')
-        self.assertEqual(self.helper.log.ut_lines[3], '  full : PATCH /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[1], 'raw: 1] url: PATCH /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[2], '   call type : raw')
+        self.assertEqual(self.helper.log.ut_lines[3], '   full url  : PATCH /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[4], '   exp desc  : gen excp')
+        self.assertEqual(self.helper.log.ut_lines[5], '   act status: 444')
+        self.assertEqual(self.helper.log.ut_lines[6], '   content   : "mock_excp_general"')
+        self.assertEqual(self.helper.log.ut_lines[7], '(raw) General excp: unexpected error: Exception')
+        self.assertEqual(self.helper.log.ut_lines[8], '  url  : PATCH /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[9], '  full : PATCH /excp-general')
 
         # all done, do some cleanup
         self.helper.exit_server()
@@ -130,7 +136,7 @@ class TestTp011DefaultRaw(unittest.TestCase):
         urls, _ = self.helper.get_info_from('raw', basic_urls)
 
         self.helper.mut_init()
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.thread_multiplier = 1
         self.helper.mut.set_raw_params(self.helper.server_host, self.helper.server_port)
         self.helper.mut.run_all_tests(urls, cb_raw=self.helper.cb_raw, need_content=True, allow_redirects=False, is_https=False)
@@ -171,7 +177,7 @@ class TestTp011DefaultRaw(unittest.TestCase):
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         # allow 3 loops, but the max_timeout kicks in
         self.helper.mut.set_timeouts(max_loops=3, max_timeout=0.500, timeouts=0.260, delay=0.100)
         self.helper.mut.set_raw_params(self.helper.server_host, self.helper.server_port)

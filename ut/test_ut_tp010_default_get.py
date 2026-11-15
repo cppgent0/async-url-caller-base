@@ -116,17 +116,23 @@ class TestTp010DefaultGet(unittest.TestCase):
         urls, _ = self.helper.get_info_from('get', basic_urls)
 
         self.helper.mut_init()
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.thread_multiplier = 1
         self.helper.mut.run_all_tests(urls, cb_get=self.helper.cb_get, need_content=True, allow_redirects=False)
 
         self.helper.print_utlines('tp010 default general')
 
-        self.assertEqual(len(self.helper.log.ut_lines), 4)
+        self.assertEqual(len(self.helper.log.ut_lines), 10)
         self.assertEqual(self.helper.log.ut_lines[0], 'AsyncUrlCallerBase: num cpus: 12, threads: 12')
-        self.assertEqual(self.helper.log.ut_lines[1], '(get) General excp: unexpected error: Exception')
-        self.assertEqual(self.helper.log.ut_lines[2], '  url  : /excp-general')
-        self.assertEqual(self.helper.log.ut_lines[3], '  full : http://127.0.0.1:8001/excp-general')
+        self.assertEqual(self.helper.log.ut_lines[1], 'get: 1] url: /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[2], '   call type : get')
+        self.assertEqual(self.helper.log.ut_lines[3], '   full url  : http://127.0.0.1:8001/excp-general')
+        self.assertEqual(self.helper.log.ut_lines[4], '   exp desc  : gen excp')
+        self.assertEqual(self.helper.log.ut_lines[5], '   act status: 200')
+        self.assertEqual(self.helper.log.ut_lines[6], '   content   : "mock_excp_general"')
+        self.assertEqual(self.helper.log.ut_lines[7], '(get) General excp: unexpected error: Exception')
+        self.assertEqual(self.helper.log.ut_lines[8], '  url  : /excp-general')
+        self.assertEqual(self.helper.log.ut_lines[9], '  full : http://127.0.0.1:8001/excp-general')
 
         # all done, do some cleanup
         self.helper.exit_server()
@@ -157,7 +163,7 @@ class TestTp010DefaultGet(unittest.TestCase):
         urls, _ = self.helper.get_info_from('get', basic_urls)
 
         self.helper.mut_init()
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.thread_multiplier = 1
         self.helper.mut.run_all_tests(urls, cb_get=None, need_content=True, allow_redirects=False)
 
@@ -198,7 +204,7 @@ class TestTp010DefaultGet(unittest.TestCase):
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.run_all_tests(urls, cb_get=None, need_content=True, allow_redirects=False)
 
         self.helper.print_utlines('tp10 default payload')
@@ -239,7 +245,7 @@ class TestTp010DefaultGet(unittest.TestCase):
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         self.helper.mut.run_all_tests(urls, cb_get=None, need_content=True, allow_redirects=False)
 
         self.helper.print_utlines('tp010 default invalid_url')
@@ -279,7 +285,7 @@ class TestTp010DefaultGet(unittest.TestCase):
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1
-        self.helper.cb_get_quiet = True
+        self.helper.cb_verbose = True
         # allow 3 loops, but the max_timeout kicks in
         self.helper.mut.set_timeouts(max_loops=3, max_timeout=0.500, timeouts=0.260, delay=0.100)
         self.helper.mut.run_all_tests(urls, cb_get=None, need_content=True, allow_redirects=False)

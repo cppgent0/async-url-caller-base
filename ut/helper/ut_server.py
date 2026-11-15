@@ -73,6 +73,8 @@ async def handle_client(reader, writer):
         handle_status_code_page(call_info)
     elif call_info.page == 'excp-general':
         handle_excp_general(call_info)
+    elif call_info.page == 'status_code_503':
+        set_503_response(call_info)
     elif call_info.call_type == 'PATCH':
         print(f'page: PATCH {call_info.page}', flush=True)
     else:
@@ -105,6 +107,18 @@ def build_response(call_info):
     call_info.response += 'Connection: close\r\n'
     call_info.response += '\r\n'
     call_info.response += f'{response_body}'
+
+
+# -------------------
+def set_503_response(call_info):
+    body = 'service unavailable'
+    call_info.response = ''
+    call_info.response += 'HTTP/1.1 503 Service Unavailable\r\n'
+    call_info.response += 'Content-Type: text/plain\r\n'
+    call_info.response += 'Retry-After: 1\r\n'
+    call_info.response += 'Content-Length: ' + str(len(body)) + '\r\n'
+    call_info.response += 'Connection: close\r\n'
+    call_info.response += '\r\n'
 
 
 # -------------------

@@ -131,7 +131,7 @@ class AsyncUrlCallerBase:
 
     # -------------------
     ## default - exclude a url from running in a normal get()
-    # @param url   the url to skip
+    # @param url   the full url to skip
     # @return  if True, the url is skipped, otherwise it is run
     def is_excluded_get(self, url):  # pylint: disable=unused-argument
         # don't exclude
@@ -282,7 +282,7 @@ class AsyncUrlCallerBase:
         url = info[1]
         call_type = 'get'
 
-        if self.is_excluded_get(url):
+        if self.is_excluded_get(key):
             return
 
         done = False
@@ -293,7 +293,10 @@ class AsyncUrlCallerBase:
 
             try:
                 async with session.get(
-                    url, timeout=self._base_timeout, ssl=self._ssl_context, allow_redirects=self._allow_redirects
+                    url,
+                    timeout=self._base_timeout,
+                    ssl=self._ssl_context,
+                    allow_redirects=self._allow_redirects,
                 ) as response:
                     if need_content:
                         content = await response.read()
@@ -301,7 +304,7 @@ class AsyncUrlCallerBase:
                         content = None
                     if response.status == 503:
                         elapsed = time.monotonic() - start_time
-                        if (elapsed) > self._max_timeout:
+                        if elapsed > self._max_timeout:
                             done = True
                         else:
                             time.sleep(self._delay)
@@ -508,6 +511,9 @@ class AsyncUrlCallerBase:
     # @param info       the associated info from the dict for this url
     # @param response   the response from the call
     def _default_excp_general(self, excp, call_type, url, info, response):
+        # uncomment to debug
+        # self._log.exception(excp, max_lines=10)
+
         self._log.err(f'({call_type}) General excp: unexpected error: {type(excp).__name__}')
         self._log.err(f'  url  : {url}')
         self._log.err(f'  full : {info[1]}')
