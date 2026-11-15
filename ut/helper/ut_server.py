@@ -25,8 +25,9 @@ class CallInfo:
 async def handle_client(reader, writer):
     # read request e.g., "GET /410 HTTP/1.1\r\n"
     data = await reader.readline()
+    # print(f'srvr: data        : "{data}"', flush=True)
     request_line = data.decode().strip()
-    print(f'srvr: request_line: {request_line}', flush=True)
+    print(f'srvr: request_line: "{request_line}"', flush=True)
 
     if not request_line:
         print('    : request_line is empty, closing', flush=True)
@@ -45,15 +46,11 @@ async def handle_client(reader, writer):
         call_info.status_code = 998
 
     print(f'    : page: "{call_info.page}"', flush=True)
+    # print(f'    : page: "{call_info}"', flush=True)
 
     if call_info.page == 'status_code_444':
         await handle_444(call_info)
         return
-
-    # TODO for raw()
-    # if call_info.page == 'excp-connection-reset-error':
-    #     await handle_excp_connection_reset_error(call_info)
-    #     return
 
     if call_info.page == 'excp-client-payload-error':
         await handle_excp_clientpayload_error(call_info)
@@ -63,7 +60,7 @@ async def handle_client(reader, writer):
         await handle_excp_client_error(call_info)
         return
 
-    print(f'page: {call_info.page}')
+    print(f'page: {call_info.page}', flush=True)
     if call_info.page == 'exit':
         handle_exit(call_info)
     elif call_info.page in ('home', 'redir-dest'):
@@ -76,6 +73,8 @@ async def handle_client(reader, writer):
         handle_status_code_page(call_info)
     elif call_info.page == 'excp-general':
         handle_excp_general(call_info)
+    elif call_info.call_type == 'PATCH':
+        print(f'page: PATCH {call_info.page}', flush=True)
     else:
         print('BUG : unknown request type', flush=True)
         print(f'BUG : call_type:{call_info.call_type} inst:{call_info.instruction} status_code:{call_info.status_code}', flush=True)
@@ -162,45 +161,12 @@ def handle_redirect_page(call_info):
     call_info.response += '\r\n'
 
 
-# TODO handle legit raw calls
-# try:
-#     # Split the request line (e.g., "CONNECT google.com:443 HTTP/1.1")
-#     # parts[0] = Method, parts[1] = Target/Path
-#     parts = request_line.split(' ')
-#     method = parts[0].upper()
-#     raw_path = parts[1].strip('/')
-# except IndexError:
-#     method = "GET"
-#     raw_path = ""
-# # 1. Handle HTTP CONNECT Method
-# if method == "CONNECT":
-#     # Standard proxy response to a CONNECT request is 200 Connection Established
-#     response = (
-#         "HTTP/1.1 200 Connection Established\r\n"
-#         "Proxy-Agent: Mock-Asyncio-Test-Server\r\n"
-#         "\r\n"
-#     )
-#     writer.write(response.encode())
-#     await writer.drain()
-#     # NOTE: In a real proxy, you would now bridge this socket to the target.
-#     # For a unit test, you can just close it or write mock payload data here.
-#     writer.close()
-#     await writer.wait_closed()
-#     return
-
-
 # -------------------
 ## Nginx 444: close connection instantly without response
 async def handle_444(call_info):
     call_info.status_code = 444
     log_info(call_info)
     print('    : handling 444', flush=True)
-
-    # TODO del;
-    # sock = self.writer.get_extra_info('socket')
-    # if sock:
-    #     # Disable Nagle's algorithm to flush data immediately
-    #     sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
     call_info.writer.close()
     await call_info.writer.wait_closed()
@@ -223,27 +189,6 @@ async def handle_excp_client_error(call_info):
     )
     call_info.writer.close()
     await call_info.writer.wait_closed()
-
-
-# TODO del; may apply for raw()
-# # -------------------
-# ## cause a ConnectionResetError excp on client
-# async def handle_excp_connection_reset_error(call_info):
-#     call_info.status_code = 500
-#     log_info(call_info)
-#     print('    : cause ConnectionResetError excp on client', flush=True)
-
-#     call_info.response = ''
-#     call_info.response += 'HTTP/1.1 500 Internal Server Error\r\n'
-#     call_info.response += 'Content-Length: 0\r\n'
-#     call_info.response += 'Connection: close\r\n'
-#     call_info.response += '\r\n'
-#     print(f'    : {call_info.status_code} page', flush=True)
-#     call_info.writer.write(call_info.response.encode())
-#     await call_info.writer.drain()
-
-#     call_info.writer.close()
-#     await call_info.writer.wait_closed()
 
 
 # -------------------
@@ -289,10 +234,6 @@ def handle_excp_general(call_info):
     # await self.writer.drain()
     # self.writer.close()
     # await self.writer.wait_closed()
-
-
-# TODO add code to cause an aiohttp.InvalidURL subclass of ClientError
-# self._writer.write(b"NOT_A_VALID_HTTP_STATUS_LINE\r\n\r\n")
 
 
 # -------------------

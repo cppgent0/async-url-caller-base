@@ -32,7 +32,7 @@ class TestTp001BasicGet(unittest.TestCase):
 
     # -------------------
     # @pytest.mark.skip(reason='skip')
-    def test_tp001_basic(self):
+    def test_tp001_basic_get(self):
         print(f'mut version: {self.helper.mut.version}')
 
         self.helper.log.ut_clear()

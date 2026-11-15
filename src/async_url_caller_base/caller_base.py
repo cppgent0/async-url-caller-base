@@ -53,6 +53,9 @@ class AsyncUrlCallerBase:
         ## multiplier for cpu count for total number of threads
         self._thread_multiplier = 3
 
+        ## True if is there ssl encryption, False otherwise
+        self._is_https = True
+
         ## set default handler for general excp
         self._cb_handle_excp_general = self._default_excp_general
         ## set default handler for timeout error excp
@@ -67,6 +70,7 @@ class AsyncUrlCallerBase:
     # --------------------
     ## return current version string
     # @return current version string
+    @property
     def version(self):
         return Constants.version
 
@@ -184,11 +188,16 @@ class AsyncUrlCallerBase:
     # @param need_content     if True, the content is retrieved; default is False
     # @param allow_redirects  if True, reports 301 and 302's,
     #                         otherwise the final result is returned; default is True
-    def run_all_tests(self, urls, cb_get=None, cb_raw=None, need_content=False, allow_redirects=True):
+    # @param is_https         if True, use SSL context
+    def run_all_tests(self, urls, cb_get=None, cb_raw=None, need_content=False, allow_redirects=True, is_https=True):
         self._allow_redirects = allow_redirects
-        self._ssl_context = ssl.create_default_context()
-        self._ssl_context.check_hostname = False
-        self._ssl_context.verify_mode = ssl.CERT_NONE
+        self._is_https = is_https
+        if self._is_https:
+            self._ssl_context = ssl.create_default_context()
+            self._ssl_context.check_hostname = False
+            self._ssl_context.verify_mode = ssl.CERT_NONE
+        else:
+            self._ssl_context = None
 
         if not cb_get:
             cb_get = self._default_cb_get
@@ -279,7 +288,6 @@ class AsyncUrlCallerBase:
         done = False
         loop = 0
         start_time = time.monotonic()
-        # tru
         while not done and loop < self._max_loops:
             loop += 1
 
@@ -332,17 +340,20 @@ class AsyncUrlCallerBase:
 
         request_lines = [
             f'{url} HTTP/1.1',
-            f'Host: {self._ip_address}',
+            f'Host: {self._ip_address}:{self._port}',
             'Content-Length: 0',
+            'Connection: close',
+            '',
             '',
         ]
         full_request = '\r\n'.join(request_lines)
+        # print(f'full_request: >>>\n{full_request}\n<<<', flush=True)
         encoded_request = full_request.encode('ascii')
 
         done = False
         loop = 0
         start_time = time.monotonic()
-        while not done:
+        while not done and loop < self._max_loops:
             loop += 1
 
             response = None
@@ -351,18 +362,7 @@ class AsyncUrlCallerBase:
                 writer.write(encoded_request)
                 await writer.drain()  # Ensure buffer is flushed
 
-                try:
-                    response = await asyncio.wait_for(reader.read(10), timeout=self._base_timeout)
-                except asyncio.TimeoutError as excp:
-                    done = self._check_timeout_error(done, excp, start_time, key, info, loop)
-                except aiohttp.ClientError as excp:
-                    done = self._check_client_error(done, excp, key, info, cb_raw)
-                except (ConnectionResetError, asyncio.IncompleteReadError) as excp:
-                    self._cb_handle_excp_reset_error(excp, call_type, key, info)
-                    done = True
-                except Exception as excp:  # pylint: disable=broad-exception-caught
-                    self._cb_handle_excp_general(excp, call_type, key, info, response)
-                    done = True
+                response = await asyncio.wait_for(reader.read(10), timeout=self._base_timeout)
 
                 content = ''
                 if response is not None and response != b'':
@@ -382,17 +382,30 @@ class AsyncUrlCallerBase:
                         self._cb_handle_unknown_status_code(call_type, key, info, content, status_code)
                     response = self.MockResponse(status=status_code, history={}, url=url, headers=None, reason='response is empty')
 
+                cb_raw(key, info, response, content)
+                done = True
+
                 # close after the wait_for otherwise socket may close
                 writer.close()
                 await writer.wait_closed()
-                cb_raw(key, info, response, content)
-                done = True
+            except asyncio.TimeoutError as excp:
+                done = self._check_timeout_error(done, excp, start_time, key, info, loop)
+            except (
+                aiohttp.ClientOSError,
+                aiohttp.ClientError,
+                asyncio.IncompleteReadError,
+                ConnectionResetError,
+            ) as excp:
+                done = self._check_client_error(done, excp, key, info, cb_raw)
             except OSError:
                 self._log.line(f'({call_type}) excp OSError occurred for connection, url:{url}. Does server exist?')
                 done = True
             except Exception as excp:  # pylint: disable=broad-exception-caught
                 self._cb_handle_excp_general(excp, call_type, key, info, response)
                 done = True
+
+            # TODO excp reset error?
+            # TODO unknown status code?
 
     # === check functions
 
@@ -498,7 +511,7 @@ class AsyncUrlCallerBase:
         self._log.err(f'({call_type}) General excp: unexpected error: {type(excp).__name__}')
         self._log.err(f'  url  : {url}')
         self._log.err(f'  full : {info[1]}')
-        if response is not None:
+        if call_type == 'get' and response is not None:
             redir_url = response.headers.get('Location')
             if redir_url is not None:
                 self._log.err(f'  redir: {redir_url}')

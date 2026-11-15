@@ -50,7 +50,6 @@ class Helper:
 
         for loop in range(5):
             if self.process.poll() is not None:
-                # print(f'@@@@ HERE {self.process.poll()}')
                 self.process = None
                 break
 
@@ -77,7 +76,7 @@ class Helper:
             # Create a raw TCP socket
             with socket.create_connection((self.server_host, self.server_port), timeout=timeout):
                 is_up = True
-            # socket is closed here
+            # at this point: socket is closed
         except (ConnectionRefusedError, socket.timeout):
             is_up = False
         return is_up
@@ -134,7 +133,9 @@ class Helper:
             # *  2:  additional info for this call required by cb_xx function
 
             server_http = self.get_server_http(info)
-            full_url = self.get_full_url(server_http, url)
+            full_url = url
+            if call_type == 'get':
+                full_url = self.get_full_url(server_http, url)
             urls[url] = (call_type, full_url, info)
 
             call_id = info['call-id']
@@ -205,7 +206,7 @@ class Helper:
             self.log.bug(f'cb_get: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
         self.last_calls[call_id] = call_info
         if not self.cb_get_quiet:
-            self.log.line(f'{call_info["call-count"]}] url: {call_info["url"]}')
+            self.log.line(f'get: {call_info["call-count"]}] url: {call_info["url"]}')
             self.log.line(f'   call type : {call_info["req-call-type"]}')
             self.log.line(f'   full url  : {call_info["full-url"]}')
             self.log.line(f'   exp desc  : {call_info["act-desc"]}')
@@ -220,6 +221,46 @@ class Helper:
             call_info['redir-page'] = redir_page
             if not self.cb_get_quiet:
                 self.log.line(f'   redir url : {redir_page}')
+
+        # simulate thrown exceptions
+        if call_info['content'] == 'mock_excp_general':
+            raise Exception('MockException')  # pylint: disable=broad-exception-raised
+
+        if call_info['content'] == 'mock_excp_client_error':
+            raise aiohttp.ClientError
+
+    # --------------------
+    def cb_raw(self, url, info, response, content):
+        # print(f'@@@ cb_raw: {url}')
+        call_id = info[2]['call-id']
+        self.call_count += 1
+
+        # print(f'info: {info[2]["desc"]}')
+        call_info = {
+            'call-count': self.call_count,
+            'url': url,
+            'act-call-type': 'raw',
+            'req-call-type': info[0],
+            'full-url': info[1],
+            'act-desc': info[2]['desc'],
+            'act-status': 444,
+            'redir-page': None,
+            'content': None,
+            'excp': None,
+        }
+        if call_id in self.last_calls:
+            self.log.bug(f'cb_raw: call-id:{call_id} is already in self.last_calls: {self.last_calls[call_id]}')
+        self.last_calls[call_id] = call_info
+        if not self.cb_get_quiet:
+            self.log.line(f'raw: {call_info["call-count"]}] url: {call_info["url"]}')
+            self.log.line(f'   call type : {call_info["req-call-type"]}')
+            self.log.line(f'   full url  : {call_info["full-url"]}')
+            self.log.line(f'   exp desc  : {call_info["act-desc"]}')
+            self.log.line(f'   act status: {call_info["act-status"]}')
+
+        call_info['content'] = info[2]['content']
+        if not self.cb_get_quiet:
+            self.log.line(f'   content   : "{call_info["content"]}"')
 
         # simulate thrown exceptions
         if call_info['content'] == 'mock_excp_general':
@@ -247,6 +288,7 @@ class Helper:
     def handle_excp_client_error(self, excp, call_type, url, info):
         excp_name = type(excp).__name__
         if excp_name in [
+            'ConnectionResetError',
             'ClientConnectorError',
             'ClientOSError',
             'ClientPayloadError',
@@ -315,15 +357,3 @@ class Helper:
         call_info['excp'] = type(excp).__name__
         self.log.line(f'   excp      : {call_info["excp"]} (timeout)')
         return True
-
-    # TODO del; may apply for raw(0 call)
-    # # --------------------
-    # def handle_excp_conn_reset_error(self, excp, _call_type, _url, info):
-    #     self.log.dbg('@@@ handle_excp_conn_reset_error')
-    #     call_id = info[2]['call-id']
-    #     if call_id not in self.last_calls:
-    #         self.log.bug(f'handle_excp_conn_reset_error: call-id:{call_id} missing in self.last_calls')
-    #         return
-    #     call_info = self.last_calls[call_id]
-    #     call_info['excp'] = type(excp).__name__
-    #     self.log.line(f'   excp      : {call_info["excp"]} (reseterror)')

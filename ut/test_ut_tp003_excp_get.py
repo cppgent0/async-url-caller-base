@@ -182,7 +182,7 @@ class TestTp003ExcpGet(unittest.TestCase):
         self.helper.mut.set_excp_client_error_cb(self.helper.handle_excp_client_error)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
-        self.helper.print_utlines('here1')
+        self.helper.print_utlines('tp003 excp payload')
 
         self.assertEqual(len(self.helper.last_calls), 1)
         for call_id, act_call_info in self.helper.last_calls.items():
@@ -224,7 +224,7 @@ class TestTp003ExcpGet(unittest.TestCase):
         self.helper.mut.set_excp_client_error_cb(self.helper.handle_excp_client_error)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
-        self.helper.print_utlines('here1')
+        self.helper.print_utlines('tp003 excp invalid ur')
 
         self.assertEqual(len(self.helper.last_calls), 1)
         for call_id, act_call_info in self.helper.last_calls.items():
@@ -267,7 +267,7 @@ class TestTp003ExcpGet(unittest.TestCase):
         self.helper.mut.set_excp_timeout_error_cb(self.helper.handle_timeout_error)
         self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
 
-        self.helper.print_utlines('here1')
+        self.helper.print_utlines('tp003 excp timeout')
 
         self.assertEqual(len(self.helper.last_calls), 1)
         for call_id, act_call_info in self.helper.last_calls.items():

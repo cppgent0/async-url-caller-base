@@ -32,86 +32,45 @@ class TestTp002BasicRaw(unittest.TestCase):
 
     # -------------------
     # @pytest.mark.skip(reason='skip')
-    def test_tp002_basic(self):
+    def test_tp002_basic_raw(self):
         self.helper.log.ut_clear()
 
-        # if self.helper.is_server_running():
-        #     self.helper.exit_server()
+        if self.helper.is_server_running():
+            self.helper.exit_server()
 
-        # self.assertFalse(self.helper.is_server_running())
-        # self.helper.start_server()
+        self.assertFalse(self.helper.is_server_running())
+        self.helper.start_server()
+        self.assertTrue(self.helper.is_server_running())
 
-        # # check /home page
-        # basic_urls = {
-        #     '/home': {'call-id': 1, 'status': 200, 'desc': 'home page'},
-        #     '/status_code_410': {'call-id': 2, 'status': 410, 'desc': 'dead page'},
-        #     '/redir-dest': {'call-id': 3, 'status': 200, 'desc': 'redirect destination'},
-        #     '/status_code_444': {'call-id': 4, 'status': 444, 'desc': 'ngninx closed', 'content': ''},
-        #     '/bad-url': {'call-id': 5, 'status': 444, 'desc': 'unknown url', 'content': ''},
-        #     # TODO add 301
-        #     # TODO add 302
-        # }
+        basic_raw_urls = {
+            'PATCH /patch-url': {
+                'call-id': 1,
+                'status': 444,
+                'desc': 'patch url page',
+                'content': '',  # empty
+            },
+        }
 
-        # urls, exp_calls = self.helper.get_info_from('get', basic_urls)
+        urls, exp_calls = self.helper.get_info_from('raw', basic_raw_urls)
 
-        # self.helper.mut_init()
-        # self.helper.mut.thread_multiplier = 1
-        # self.helper.mut.set_timeouts(1, 1, 1)
-        # self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
+        self.helper.mut_init()
+        self.helper.mut.thread_multiplier = 1
+        self.helper.mut.set_timeouts(1, 1, 1)
+        self.helper.mut.set_raw_params(self.helper.server_host, self.helper.server_port)
+        self.helper.mut.run_all_tests(urls, cb_raw=self.helper.cb_raw, need_content=True, allow_redirects=False, is_https=False)
 
-        # self.helper.print_utlines('here1')
+        self.helper.print_utlines('tp002 basic raw')
 
-        # self.assertEqual(len(self.helper.last_calls), 5)
-        # for call_id, act_call_info in self.helper.last_calls.items():
-        #     self.assertIn(call_id, exp_calls)
-        #     exp_call_info = exp_calls[call_id]
-        #     self.helper.assertCallInfo(self, act_call_info, exp_call_info)
+        self.assertEqual(len(self.helper.last_calls), 1)
+        for call_id, act_call_info in self.helper.last_calls.items():
+            self.assertIn(call_id, exp_calls)
+            exp_call_info = exp_calls[call_id]
+            self.helper.assert_call_info(self, act_call_info, exp_call_info)
 
-        # # all done, do some cleanup
-        # self.helper.exit_server()
-        # self.assertFalse(self.helper.is_server_running())
+        # all done, do some cleanup
+        self.helper.exit_server()
+        self.assertFalse(self.helper.is_server_running())
 
-        # # sudo lsof -nP -iTCP:8001 -sTCP:LISTEN
+    # TODO excluded type: e.g. CONNECT
 
-
-# TODO del; note: may apply for raw
-# -------------------
-# # @pytest.mark.skip(reason='skip')
-# def test_tp003_excp_conn_reset_error(self):
-#     self.helper.log.ut_clear()
-
-#     if self.helper.is_server_running():
-#         self.helper.exit_server()
-
-#     self.assertFalse(self.helper.is_server_running())
-#     self.helper.start_server()
-
-#     basic_urls = {
-#         '/excp-connection-reset-error': {
-#             'call-id': 1,
-#             'status': 500,
-#             'desc': 'gen excp',
-#             'content': '',
-#             'excp': None,
-#             # 'excp': 'ConnectionResetError',
-#         },
-#     }
-
-#     urls, exp_calls = self.helper.get_info_from('get', basic_urls)
-
-#     self.helper.mut_init()
-#     self.helper.mut.thread_multiplier = 1
-#     self.helper.mut.set_excp_reset_error_cb(self.helper.handle_excp_conn_reset_error)
-#     self.helper.mut.run_all_tests(urls, self.helper.cb_get, need_content=True, allow_redirects=False)
-
-#     self.helper.print_utlines('here1')
-
-#     self.assertEqual(len(self.helper.last_calls), 1)
-#     for call_id, act_call_info in self.helper.last_calls.items():
-#         self.assertIn(call_id, exp_calls)
-#         exp_call_info = exp_calls[call_id]
-#         self.helper.assert_call_info(self, act_call_info, exp_call_info)
-
-#     # all done, do some cleanup
-#     self.helper.exit_server()
-#     self.assertFalse(self.helper.is_server_running())
+    # sudo lsof -nP -iTCP:8001 -sTCP:LISTEN
