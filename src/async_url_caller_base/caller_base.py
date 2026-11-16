@@ -87,7 +87,7 @@ class AsyncUrlCallerBase:
 
         self._thread_multiplier = new_val
 
-    ## getter for thread multiplier
+    ## setter for thread multiplier
     thread_multiplier = property(fset=_set_thread_multiplier)
 
     # --------------------
@@ -493,7 +493,7 @@ class AsyncUrlCallerBase:
     #                    *  2:  additional callers info for this call e.g. list of IPs
     # @param response  reference to response from call
     # @param content   content returned by call
-    def _default_cb_raw(self, url, info, response, content):
+    def _default_cb_raw(self, url, info, response, content=None):
         status_code = response.status
 
         # url => url with no scheme

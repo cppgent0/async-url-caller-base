@@ -32,17 +32,16 @@ class App:
     # @return None
     def run(self):
         basic_get_urls = {
-            # TODO temp
-            # '/home': {'desc': 'home page'},
-            # '/status_code_410': {'desc': 'dead page'},
-            # '/status_code_444': {'desc': 'ngninx closed'},
-            # '/status_code_301/redir-dest-301': {'desc': '301'},
-            # '/status_code_302/redir-dest-302': {'desc': '302'},
-            # '/redir-dest': {'desc': 'redirect destination'},
-            # '/excp-connection-reset-error': {'desc': 'gen excp ConnectionResetError'},
-            # '/excp-incomplete-read-error': {'desc': 'gen excp asyncio.IncompleteReadError'},
-            # '/excp-general': {'desc': 'gen excp Exception'},
-            # '/junk': {'desc': 'unknown request type'},
+            '/home': {'desc': 'home page'},
+            '/status_code_410': {'desc': 'dead page'},
+            '/status_code_444': {'desc': 'ngninx closed'},
+            '/status_code_301/redir-dest-301': {'desc': '301'},
+            '/status_code_302/redir-dest-302': {'desc': '302'},
+            '/redir-dest': {'desc': 'redirect destination'},
+            '/excp-connection-reset-error': {'desc': 'gen excp ConnectionResetError'},
+            '/excp-incomplete-read-error': {'desc': 'gen excp asyncio.IncompleteReadError'},
+            '/excp-general': {'desc': 'gen excp Exception'},
+            '/junk': {'desc': 'unknown request type'},
         }
         basic_raw_urls = {
             'PATCH /patch-url': {'desc': 'patch url page'},
