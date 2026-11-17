@@ -133,7 +133,7 @@ class TestTp001BasicGet(unittest.TestCase):
             },
         }
 
-        urls, exp_calls = self.helper.get_info_from('get', basic_urls)
+        urls, _ = self.helper.get_info_from('get', basic_urls)
 
         self.helper.mut_init()
         self.helper.mut.thread_multiplier = 1

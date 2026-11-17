@@ -22,7 +22,7 @@ class CallInfo:
 # -------------------
 ##  Read the HTTP request line
 #   e.g. "GET /410 HTTP/1.1\r\n"
-async def handle_client(reader, writer):
+async def handle_client(reader, writer):  # pylint: disable=too-many-branches,too-many-statements
     # read request e.g., "GET /410 HTTP/1.1\r\n"
     data = await reader.readline()
     # print(f'srvr: data        : "{data}"', flush=True)

@@ -125,7 +125,7 @@ class AsyncUrlCallerBase:
 
         if delay is None or delay <= 0:
             # reset to default
-            self._delay = 4.0
+            self._delay = 0.300
         else:
             self._delay = delay
 
