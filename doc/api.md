@@ -8,7 +8,7 @@ For real life examples, see `sample/app.py` or the calls in `ut/helper/helper.py
 
 * `AsyncUrlCallerBase(logger)` - constructor
     * `logger` : (optional) pass in a logger for module to use. If not provided,
-    [FalconLogger](https://arrizza.com/falcon-logger) is used. Note the logger must provide the following functions:
+    [FalconLogger](https://arrizza.com/python-falcon-logger.html) is used. Note the logger must provide the following functions:
         * `err(msg)` - prints the error message
         * `line(msg)` - prints the line
 
