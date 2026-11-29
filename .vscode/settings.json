@@ -12,7 +12,7 @@
     "Makefile.macos": "makefile",
     "Makefile.win": "makefile",
     "Makefile.msys2": "makefile",
-    "**/clang_tidy_template.yaml": "yaml",
+    "**/template_clang_tidy.yaml": "yaml",
     "**/.clang-tidy": "yaml"
   },
   "[skip-formatting]": {
@@ -36,7 +36,9 @@
   "prettier.printWidth": 140,
   // === python
   "python-envs.defaultEnvManager": "ms-python.python:venv",
-  "python-envs.workspaceSearchPaths": ["%USERPROFILE%/.local/share/xplat-common"],
+  "python-envs.workspaceSearchPaths": [
+    "%USERPROFILE%/.local/share/xplat-common"
+  ],
   "python.analysis.typeCheckingMode": "off",
   // does not work
   // "linux": {
@@ -53,7 +55,7 @@
     "editor.formatOnSave": true,
     "editor.detectIndentation": false,
     "editor.insertSpaces": true,
-    "editor.tabSize": 2,
+    "editor.tabSize": 4,
     "editor.codeActionsOnSave": {
       "source.organizeImports.ruff": "always",
       "source.fixAll.ruff": "always"
@@ -248,7 +250,12 @@
   },
   // === spellchecker
   "cSpell.diagnosticLevel": "Hint",
-  "cSpell.ignorePaths": ["**/rubocop.yml", "**/.rubocop.yml", ".vscode/*", "Makefile.*"],
+  "cSpell.ignorePaths": [
+    "**/rubocop.yml",
+    "**/.rubocop.yml",
+    ".vscode/*",
+    "Makefile.*"
+  ],
   "cSpell.words": [
     "ABRT",
     "alamake",
