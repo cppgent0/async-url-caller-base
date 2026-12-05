@@ -358,7 +358,7 @@ class AsyncUrlCallerBase:
         ]
         full_request = '\r\n'.join(request_lines)
         # print(f'full_request: >>>\n{full_request}\n<<<', flush=True)
-        encoded_request = full_request.encode('ascii')
+        encoded_request = full_request.encode('latin-1', errors='ignore')
 
         done = False
         loop = 0

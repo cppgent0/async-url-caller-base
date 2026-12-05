@@ -31,14 +31,13 @@
   "editor.detectIndentation": false,
   "editor.indentSize": "tabSize",
   "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnPaste": true,
   // === prettier settings
   "prettier.documentSelectors": ["**/.editorconfig"],
   "prettier.printWidth": 140,
   // === python
   "python-envs.defaultEnvManager": "ms-python.python:venv",
-  "python-envs.workspaceSearchPaths": [
-    "%USERPROFILE%/.local/share/xplat-common"
-  ],
+  "python-envs.workspaceSearchPaths": ["%USERPROFILE%/.local/share/xplat-common"],
   "python.analysis.typeCheckingMode": "off",
   // does not work
   // "linux": {
@@ -250,12 +249,7 @@
   },
   // === spellchecker
   "cSpell.diagnosticLevel": "Hint",
-  "cSpell.ignorePaths": [
-    "**/rubocop.yml",
-    "**/.rubocop.yml",
-    ".vscode/*",
-    "Makefile.*"
-  ],
+  "cSpell.ignorePaths": ["**/rubocop.yml", "**/.rubocop.yml", ".vscode/*", "Makefile.*"],
   "cSpell.words": [
     "ABRT",
     "alamake",
